@@ -2,7 +2,7 @@
 """Formato estándar desde el 14-12-2026: se produce primero en 16:9 y de ahí sale el reel vertical.
 
 Subcomandos
-  python3 formato169.py mezcla CARPETA
+  python3 formato169.py mezcla CARPETA [--cola 1.5]
       Con voz.wav (ya sin silencios) y meta.json opcional {"acentos": [t, ...]} genera mix.wav (voz con 0,4 s de
       desplazamiento + música de Víctor, -14 LUFS). Reemplaza la parte de audio de armar_reel.py.
 
@@ -498,11 +498,11 @@ def recopilacion(diajson):
     print("duracion", round(tot, 2))
 
 
-def mezcla(carpeta):
+def mezcla(carpeta, cola=0.0):
     """mix.wav = voz (-16 LUFS) desplazada 0,4 s + acentos + música de Víctor a -17 dB, final a -14 LUFS (receta de crea-un-reel)."""
     import numpy as np, soundfile as sf
     carpeta = os.path.abspath(carpeta); os.chdir(carpeta)
-    VOZ = dur("voz.wav"); DD = round(VOZ + T0, 3)
+    VOZ = dur("voz.wav"); DD = round(VOZ + T0 + cola, 3)
     acentos = json.load(open("meta.json")).get("acentos", []) if os.path.exists("meta.json") else []
     t = subprocess.run(["ffmpeg", "-i", "voz.wav", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
     lufs = float([l for l in t.split("\n") if l.strip().startswith("I:")][-1].split()[1]); gain = -16.0 - lufs
@@ -521,7 +521,7 @@ def mezcla(carpeta):
 
 if __name__ == "__main__":
     if sys.argv[1] == "mezcla":
-        mezcla(sys.argv[2])
+        mezcla(sys.argv[2], float(sys.argv[sys.argv.index("--cola") + 1]) if "--cola" in sys.argv else 0.0)
     elif sys.argv[1] == "noticia":
         solo = "vertical" if "--solo-vertical" in sys.argv else ("yt" if "--solo-yt" in sys.argv else None)
         noticia(sys.argv[2], solo)

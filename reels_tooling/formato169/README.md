@@ -44,9 +44,9 @@ Cada escena es [desde, hasta, cabecera o null, rótulos]. El tiempo es el del re
 
 Para LinkedIn se hace una pieza aparte, no una adaptación del reel. Va en su propia carpeta:
 
-- `guion.txt`: guion propio, de usted y de tono profesional, de 60 a 70 s. Cierra con una pregunta a colegas y «Cuéntemelo en los comentarios.».
+- `guion.txt`: guion propio, de usted y de tono profesional, de 60 a 70 s. Cierra SOLO con una pregunta concreta a colegas, sin «Cuéntemelo en los comentarios» ni fórmulas parecidas (LinkedIn castiga los pedidos de interacción). Varía el tipo de pregunta: experiencia, opinión o mirada de cumplimiento.
 - `voz.wav`: voz de Víctor.
-- `mix.wav`: sale de `formato169.py mezcla`.
+- `mix.wav`: sale de `formato169.py mezcla CARPETA --cola 1.5`, que deja 1,5 s de música con el rótulo final después de la pregunta.
 - `props.json`: sale de `alinear_subtitulos.py`.
 - `img45/`: imágenes nativas en 4:5 (gpt_image_2_6, medium, 1k), de estilo editorial y corporativo.
 - `linkedin.json`: el titular y los rótulos con datos clave.
