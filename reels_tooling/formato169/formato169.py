@@ -277,6 +277,65 @@ def noticia(carpeta, solo=None):
         print("vertical.mp4", round(dur(f"{carpeta}/vertical.mp4"), 2))
 
 
+def base_linkedin(titulo):
+    """Lienzo 4:5 (1080x1350) para LinkedIn: tono profesional, sin «Suscríbete» de YouTube."""
+    W, H = 1080, 1350
+    base = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(base)
+    for y in range(H):
+        kk = abs(y - 640) / 710; d.line([(0, y), (W, y)], fill=(int(11 + 10 * kk), int(15 + 14 * kk), int(26 + 30 * kk), 255))
+    av = Image.open(f"{AS}/avatar.png").convert("RGBA")
+    d.ellipse([56, 40, 140, 124], fill=GOLD); base.alpha_composite(av.resize((78, 78), Image.LANCZOS), (59, 43))
+    f = F(FB, 34); a = "Victor Ventura | "
+    d.text((158, 68), a, font=f, fill="white", anchor="lm"); d.text((158 + f.getlength(a), 68), "Legal & Finanzas", font=f, fill=GOLD, anchor="lm")
+    d.text((158, 104), "Abogado · Perú", font=F(FM, 26), fill=(190, 196, 210), anchor="lm")
+    t1, t2 = titulo
+    s1 = 72
+    while F(FB, s1).getlength(t1) > 960 and s1 > 50: s1 -= 2
+    d.text((60, 160), t1, font=F(FB, s1), fill="white", anchor="la")
+    s2 = 44
+    while F(FB, s2).getlength(t2) > 960 and s2 > 30: s2 -= 2
+    d.text((60, 248), t2, font=F(FB, s2), fill=GOLD, anchor="la")
+    d.rectangle([0, 1258, W, H], fill=(18, 22, 34, 255)); d.rectangle([0, 1258, W, 1261], fill=GOLD)
+    d.text((W // 2, 1306), "Análisis diario de normas legales y financieras del Perú", font=F(FM, 30), fill=(225, 228, 236), anchor="mm")
+    return base
+
+
+def linkedin(carpeta):
+    """linkedin.mp4 1080x1350 (4:5) desde el mismo bg.mp4 16:9: video al centro, subtítulos grandes, pregunta final."""
+    carpeta = os.path.abspath(carpeta)
+    cfg = json.load(open(f"{carpeta}/escenas.json"))
+    esc = [list(e) for e in cfg["escenas"]]
+    CUT = float(cfg["corte"]); FULL = dur(f"{carpeta}/mix.wav")
+    tmp = f"{carpeta}/f169"; os.makedirs(tmp, exist_ok=True)
+    g1, g2 = gradientes(); DV = round(FULL - T0, 3)
+    if not os.path.exists(f"{tmp}/bg.mp4"):
+        kenburns(f"{carpeta}/img16", DV, f"{tmp}/bg.mp4", tmp)
+    if cfg.get("pregunta"):
+        esc[-1][1] = CUT; esc.append([CUT, FULL + 1, None, cfg["pregunta"]])
+    subs = grupos(carpeta, FULL)
+    base = base_linkedin(cfg.get("titulo_linkedin", cfg["titulo"])); fSub = F(FB, 52)
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "1080x1350", "-r", "30", "-i", "-",
+                            "-i", f"{carpeta}/mix.wav", "-map", "0:v", "-map", "1:a"] + ENC + AENC + ["-shortest", f"{tmp}/li_nocover.mp4"], stdin=subprocess.PIPE)
+    fr = leer_frames(f"{tmp}/bg.mp4"); bg = next(fr); portada = None; k0 = int(T0 * 30)
+    for f in range(int(FULL * 30)):
+        t = f / 30
+        if f > k0: bg = next(fr, bg)
+        v = Image.alpha_composite(bg, capa16(esc, max(t, T0), 1.5, g2)).resize((1080, 608), Image.LANCZOS)
+        im = base.copy(); im.alpha_composite(v, (0, 330))
+        for a, b, txt in subs:
+            if a - 0.05 <= t < b + 0.15:
+                k = min(ease((t - a + 0.05) / 0.15), 1 - ease((t - b) / 0.15) if t > b else 1)
+                lay = Image.new("RGBA", (1080, 160), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+                for i, l in enumerate(wrap(txt, fSub, 940)[:2]): ld.text((540, 6 + i * 70), l, font=fSub, fill=(255, 255, 255, 255), anchor="ma")
+                im.alpha_composite(fade(lay, k), (0, 975)); break
+        if portada is None and t >= 1.5: portada = im.convert("RGB")
+        enc.stdin.write(im.tobytes())
+    enc.stdin.close(); enc.wait()
+    portada.save(f"{carpeta}/linkedin-portada.jpg", quality=92)
+    run(["-i", f"{tmp}/li_nocover.mp4", "-c", "copy", "-movflags", "+faststart", f"{carpeta}/linkedin.mp4"])
+    print("linkedin.mp4", round(dur(f"{carpeta}/linkedin.mp4"), 2))
+
+
 # ---------------------------------------------------------------- recopilación YouTube
 def anim(png, vo, out, lead=0.3, tail=0.7, z0=1.12, tmp="."):
     """Tarjeta fija con zoom de entrada, brillo, whoosh, voz y música (para titulares y cierre)."""
@@ -422,5 +481,7 @@ if __name__ == "__main__":
     elif sys.argv[1] == "noticia":
         solo = "vertical" if "--solo-vertical" in sys.argv else ("yt" if "--solo-yt" in sys.argv else None)
         noticia(sys.argv[2], solo)
+    elif sys.argv[1] == "linkedin":
+        linkedin(sys.argv[2])
     elif sys.argv[1] == "recopilacion":
         recopilacion(sys.argv[2])
