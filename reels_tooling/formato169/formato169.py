@@ -277,62 +277,106 @@ def noticia(carpeta, solo=None):
         print("vertical.mp4", round(dur(f"{carpeta}/vertical.mp4"), 2))
 
 
-def base_linkedin(titulo):
-    """Lienzo 4:5 (1080x1350) para LinkedIn: tono profesional, sin «Suscríbete» de YouTube."""
-    W, H = 1080, 1350
-    base = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(base)
-    for y in range(H):
-        kk = abs(y - 640) / 710; d.line([(0, y), (W, y)], fill=(int(11 + 10 * kk), int(15 + 14 * kk), int(26 + 30 * kk), 255))
-    av = Image.open(f"{AS}/avatar.png").convert("RGBA")
-    d.ellipse([56, 50, 156, 150], fill=GOLD); base.alpha_composite(av.resize((92, 92), Image.LANCZOS), (60, 54))
-    f = F(FB, 38); a = "Victor Ventura | "
-    d.text((178, 84), a, font=f, fill="white", anchor="lm"); d.text((178 + f.getlength(a), 84), "Legal & Finanzas", font=f, fill=GOLD, anchor="lm")
-    d.text((178, 126), "Abogado · Perú", font=F(FM, 28), fill=(190, 196, 210), anchor="lm")
-    t1, t2 = titulo
-    s1 = 80
-    while F(FB, s1).getlength(t1) > 960 and s1 > 50: s1 -= 2
-    d.text((60, 190), t1, font=F(FB, s1), fill="white", anchor="la")
-    s2 = 46
-    while F(FB, s2).getlength(t2) > 960 and s2 > 30: s2 -= 2
-    d.text((60, 288), t2, font=F(FB, s2), fill=GOLD, anchor="la")
-    d.rectangle([0, 1258, W, H], fill=(18, 22, 34, 255)); d.rectangle([0, 1258, W, 1261], fill=GOLD)
-    d.text((W // 2, 1306), "Análisis diario de normas legales y financieras del Perú", font=F(FM, 30), fill=(225, 228, 236), anchor="mm")
-    return base
-
-
 def linkedin(carpeta):
-    """linkedin.mp4 1080x1350 (4:5) desde el mismo bg.mp4 16:9: video al centro, subtítulos grandes, pregunta final."""
+    """Video propio para LinkedIn, 4:5 (1080x1350) a pantalla completa, sin franjas.
+
+    CARPETA (distinta de la del reel: guion, voz e imágenes propios para LinkedIn) contiene:
+      mix.wav, guion.txt, props.json   igual que un reel (voz de Víctor de usted, mezcla con `mezcla`, alinear_subtitulos.py)
+      img45/00..NN.png                 imágenes 4:5 (gpt_image_2_6, 4:5, medium, 1k), una cada ~4-5 s
+      linkedin.json  {"titulo": ["VENTA DE CARTERA CASTIGADA", "Lo que deben saber bancos y deudores"],
+                      "rotulos": [{"frase": "castigó", "texto": "S/ 5516 millones", "sub": "castigados entre enero y octubre de 2026", "color": "G"}, ...]}
+        «frase»: palabra(s) del subtítulo donde entra el rótulo; se queda hasta el siguiente (máx. 6 s).
+    Sale linkedin.mp4 y linkedin-portada.jpg (portada con el titular).
+    """
+    import glob
     carpeta = os.path.abspath(carpeta)
-    cfg = json.load(open(f"{carpeta}/escenas.json"))
-    esc = [list(e) for e in cfg["escenas"]]
-    CUT = float(cfg["corte"]); FULL = dur(f"{carpeta}/mix.wav")
-    tmp = f"{carpeta}/f169"; os.makedirs(tmp, exist_ok=True)
-    g1, g2 = gradientes(); DV = round(FULL - T0, 3)
-    if not os.path.exists(f"{tmp}/bg.mp4"):
-        kenburns(f"{carpeta}/img16", DV, f"{tmp}/bg.mp4", tmp)
-    if cfg.get("pregunta"):
-        esc[-1][1] = CUT; esc.append([CUT, FULL + 1, None, cfg["pregunta"]])
-    subs = grupos(carpeta, FULL)
-    base = base_linkedin(cfg.get("titulo_linkedin", cfg["titulo"])); fSub = F(FB, 56)
-    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "1080x1350", "-r", "30", "-i", "-",
-                            "-i", f"{carpeta}/mix.wav", "-map", "0:v", "-map", "1:a"] + ENC + AENC + ["-shortest", f"{tmp}/li_nocover.mp4"], stdin=subprocess.PIPE)
-    fr = leer_frames(f"{tmp}/bg.mp4"); bg = next(fr); portada = None; k0 = int(T0 * 30)
-    for f in range(int(FULL * 30)):
-        t = f / 30
-        if f > k0: bg = next(fr, bg)
-        v = Image.alpha_composite(bg, capa16(esc, max(t, T0), 1.5, g2)).resize((1080, 608), Image.LANCZOS)
-        im = base.copy(); im.alpha_composite(v, (0, 375))
+    cfg = json.load(open(f"{carpeta}/linkedin.json"))
+    W, H = 1080, 1350
+    D = dur(f"{carpeta}/mix.wav"); NF = int(D * 30)
+    imgs = []
+    for fpath in sorted(glob.glob(f"{carpeta}/img45/*.png")):
+        im = Image.open(fpath).convert("RGB"); sc = max(W * 1.12 / im.width, H * 1.12 / im.height)
+        imgs.append(im.resize((int(im.width * sc), int(im.height * sc)), Image.LANCZOS))
+    N = len(imgs); L = (D - T0) / N; XF = 0.5
+
+    def kb(i, u):  # u de 0 a 1 dentro del plano
+        im = imgs[i]; z = 1.12 - 0.09 * u if i % 2 else 1.03 + 0.09 * u
+        cw, ch = W * 1.12 / z, H * 1.12 / z; sx, sy = im.width / (W * 1.12), im.height / (H * 1.12)
+        cw *= sx; ch *= sy
+        px = (im.width - cw) * (0.5 + (0.12 if i % 3 == 0 else -0.12 if i % 3 == 1 else 0) * (u - 0.5))
+        py = (im.height - ch) * 0.45
+        return im.transform((W, H), Image.EXTENT, (px, py, px + cw, py + ch), Image.BILINEAR)
+
+    grad = Image.new("RGBA", (W, H), (0, 0, 0, 0)); gd = ImageDraw.Draw(grad)
+    for y in range(H):
+        a = 0
+        if y > 820: a = int(215 * min(1, (y - 820) / 380) ** 1.3)
+        if y < 420: a = max(a, int(150 * (1 - y / 420) ** 1.5))
+        gd.line([(0, y), (W, y)], fill=(8, 12, 22, a))
+    subs = grupos(carpeta, D, lim=58)
+    fSub = F(FB, 52); fT1 = F(FB, 76); fT2 = F(FM, 40); fR1 = F(FB, 62); fR2 = F(FM, 34); fN = F(FB, 30)
+    t1, t2 = cfg["titulo"]
+    s1 = 76
+    while F(FB, s1).getlength(t1) > 960 and s1 > 50: s1 -= 2
+    fT1 = F(FB, s1)
+    rot = []
+    for r in cfg.get("rotulos", []):
+        k = next((a for a, b, t in subs if r["frase"].lower() in t.lower() and all(a > x[0] for x in rot)), None)
+        if k is not None: rot.append([k, None, r])
+    for n, r in enumerate(rot): r[1] = min(rot[n + 1][0] - 0.1 if n + 1 < len(rot) else D, r[0] + 6)
+    av = Image.open(f"{AS}/avatar.png").convert("RGBA").resize((64, 64), Image.LANCZOS)
+
+    def capa(t):
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        k = min(ease((t - 0.1) / 0.4), 1 - ease((t - 4.6) / 0.4)) if t < 5.0 else 0
+        if k > 0:  # titular de apertura
+            o = Image.new("RGBA", (W, 400), (0, 0, 0, 0)); od = ImageDraw.Draw(o)
+            od.rounded_rectangle([36, 40, 84 + max(fT1.getlength(t1), fT2.getlength(t2), 520), 350], 22, fill=(10, 14, 26, 205))
+            o.alpha_composite(av, (60, 60)); od.ellipse([58, 58, 126, 126], outline=GOLD, width=3)
+            a = "Victor Ventura | "; od.text((142, 92), a, font=fN, fill="white", anchor="lm")
+            od.text((142 + fN.getlength(a), 92), "Legal & Finanzas", font=fN, fill=GOLD, anchor="lm")
+            od.text((60, 160), t1, font=fT1, fill="white", anchor="la", stroke_width=2, stroke_fill=(0, 0, 0, 120))
+            od.text((60, 258), t2, font=fT2, fill=GOLD, anchor="la")
+            od.rectangle([60, 322, 180, 328], fill=GOLD)
+            lay.alpha_composite(fade(o, k), (0, int(-20 * (1 - k))))
+        for a, b, r in rot:
+            if a - 0.05 <= t < b:
+                k = min(ease((t - a) / 0.3), 1 - ease((t - b + 0.3) / 0.3))
+                o = Image.new("RGBA", (W, 300), (0, 0, 0, 0)); od = ImageDraw.Draw(o)
+                c = COL.get(r.get("color", "G"), GOLD) if r.get("color") != "G" else GOLD
+                sz = 62
+                while F(FB, sz).getlength(r["texto"]) > 900 and sz > 40: sz -= 2
+                f1 = F(FB, sz); lines = wrap(r.get("sub", ""), fR2, 900)[:2] if r.get("sub") else []
+                hgt = 40 + sz + 14 + len(lines) * 44
+                od.rounded_rectangle([48, 20, 60 + max([f1.getlength(r["texto"])] + [fR2.getlength(x) for x in lines]) + 48, 20 + hgt], 18, fill=(10, 14, 26, 200))
+                od.rectangle([48, 20, 56, 20 + hgt], fill=c)
+                od.text((84, 40), r["texto"], font=f1, fill="white", anchor="la")
+                for n, x in enumerate(lines): od.text((84, 40 + sz + 14 + n * 44), x, font=fR2, fill=(225, 228, 236), anchor="la")
+                lay.alpha_composite(fade(o, k), (0, 110 + int(24 * (1 - k)))); break
         for a, b, txt in subs:
             if a - 0.05 <= t < b + 0.15:
                 k = min(ease((t - a + 0.05) / 0.15), 1 - ease((t - b) / 0.15) if t > b else 1)
-                lay = Image.new("RGBA", (1080, 160), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
-                for i, l in enumerate(wrap(txt, fSub, 940)[:2]): ld.text((540, 6 + i * 74), l, font=fSub, fill=(255, 255, 255, 255), anchor="ma")
-                im.alpha_composite(fade(lay, k), (0, 1035)); break
-        if portada is None and t >= 1.5: portada = im.convert("RGB")
+                o = Image.new("RGBA", (W, 170), (0, 0, 0, 0)); od = ImageDraw.Draw(o)
+                for n, x in enumerate(wrap(txt, fSub, 960)[:2]):
+                    od.text((540, 8 + n * 70), x, font=fSub, fill="white", anchor="ma", stroke_width=3, stroke_fill=(0, 0, 0, 160))
+                lay.alpha_composite(fade(o, k), (0, 1105)); break
+        return lay
+
+    tmp = f"{carpeta}/li_tmp.mp4"
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
+                            "-i", f"{carpeta}/mix.wav", "-map", "0:v", "-map", "1:a"] + ENC + AENC + ["-shortest", tmp], stdin=subprocess.PIPE)
+    portada = None
+    for f in range(NF):
+        t = f / 30; tv = max(0, t - T0); i = min(int(tv / L), N - 1); u = (tv - i * L) / L
+        fr = kb(i, min(u, 1))
+        if i + 1 < N and tv > (i + 1) * L - XF:
+            fr = Image.blend(fr, kb(i + 1, 0), ease((tv - ((i + 1) * L - XF)) / XF))
+        im = fr.convert("RGBA"); im.alpha_composite(grad); im.alpha_composite(capa(t))
+        if portada is None and t >= 1.2: portada = im.convert("RGB")
         enc.stdin.write(im.tobytes())
     enc.stdin.close(); enc.wait()
     portada.save(f"{carpeta}/linkedin-portada.jpg", quality=92)
-    run(["-i", f"{tmp}/li_nocover.mp4", "-c", "copy", "-movflags", "+faststart", f"{carpeta}/linkedin.mp4"])
+    run(["-i", tmp, "-c", "copy", "-movflags", "+faststart", f"{carpeta}/linkedin.mp4"]); os.remove(tmp)
     print("linkedin.mp4", round(dur(f"{carpeta}/linkedin.mp4"), 2))
 
 

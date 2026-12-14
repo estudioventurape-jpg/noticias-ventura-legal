@@ -40,6 +40,25 @@ Cada escena es [desde, hasta, cabecera o null, rótulos]. El tiempo es el del re
 5. Ejecutar `python3 formato169.py noticia CARPETA`. Salen `yt.mp4` (segmento 16:9) y `vertical.mp4` (reel 1080x1920).
 6. Publicar `vertical.mp4` como reel con las reglas de siempre: FB, IG, TikTok, YouTube Shorts y Threads; LinkedIn solo en temas seleccionados.
 
+## LinkedIn (solo noticias de PLAFT, Derecho Financiero u otras relevantes)
+
+Para LinkedIn se hace una pieza aparte, no una adaptación del reel. Va en su propia carpeta:
+
+- `guion.txt`: guion propio, de usted y de tono profesional, de 60 a 70 s. Cierra con una pregunta a colegas y «Cuéntemelo en los comentarios.».
+- `voz.wav`: voz de Víctor.
+- `mix.wav`: sale de `formato169.py mezcla`.
+- `props.json`: sale de `alinear_subtitulos.py`.
+- `img45/`: imágenes nativas en 4:5 (gpt_image_2_6, medium, 1k), de estilo editorial y corporativo.
+- `linkedin.json`: el titular y los rótulos con datos clave.
+
+Con `python3 formato169.py linkedin CARPETA` salen `linkedin.mp4` (1080x1350) y `linkedin-portada.jpg`:
+
+- El video va a pantalla completa, sin franjas.
+- Abre con el titular y tu nombre los primeros 5 s.
+- Los rótulos aparecen arriba y los subtítulos abajo.
+
+El post de LinkedIn también es propio: hechos, tres puntos legales con normas verificadas, una pregunta y 3 hashtags.
+
 ## Recopilación diaria de YouTube
 
 `python3 formato169.py recopilacion dia.json`
