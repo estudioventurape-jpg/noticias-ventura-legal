@@ -284,17 +284,17 @@ def base_linkedin(titulo):
     for y in range(H):
         kk = abs(y - 640) / 710; d.line([(0, y), (W, y)], fill=(int(11 + 10 * kk), int(15 + 14 * kk), int(26 + 30 * kk), 255))
     av = Image.open(f"{AS}/avatar.png").convert("RGBA")
-    d.ellipse([56, 40, 140, 124], fill=GOLD); base.alpha_composite(av.resize((78, 78), Image.LANCZOS), (59, 43))
-    f = F(FB, 34); a = "Victor Ventura | "
-    d.text((158, 68), a, font=f, fill="white", anchor="lm"); d.text((158 + f.getlength(a), 68), "Legal & Finanzas", font=f, fill=GOLD, anchor="lm")
-    d.text((158, 104), "Abogado · Perú", font=F(FM, 26), fill=(190, 196, 210), anchor="lm")
+    d.ellipse([56, 50, 156, 150], fill=GOLD); base.alpha_composite(av.resize((92, 92), Image.LANCZOS), (60, 54))
+    f = F(FB, 38); a = "Victor Ventura | "
+    d.text((178, 84), a, font=f, fill="white", anchor="lm"); d.text((178 + f.getlength(a), 84), "Legal & Finanzas", font=f, fill=GOLD, anchor="lm")
+    d.text((178, 126), "Abogado · Perú", font=F(FM, 28), fill=(190, 196, 210), anchor="lm")
     t1, t2 = titulo
-    s1 = 72
+    s1 = 80
     while F(FB, s1).getlength(t1) > 960 and s1 > 50: s1 -= 2
-    d.text((60, 160), t1, font=F(FB, s1), fill="white", anchor="la")
-    s2 = 44
+    d.text((60, 190), t1, font=F(FB, s1), fill="white", anchor="la")
+    s2 = 46
     while F(FB, s2).getlength(t2) > 960 and s2 > 30: s2 -= 2
-    d.text((60, 248), t2, font=F(FB, s2), fill=GOLD, anchor="la")
+    d.text((60, 288), t2, font=F(FB, s2), fill=GOLD, anchor="la")
     d.rectangle([0, 1258, W, H], fill=(18, 22, 34, 255)); d.rectangle([0, 1258, W, 1261], fill=GOLD)
     d.text((W // 2, 1306), "Análisis diario de normas legales y financieras del Perú", font=F(FM, 30), fill=(225, 228, 236), anchor="mm")
     return base
@@ -313,7 +313,7 @@ def linkedin(carpeta):
     if cfg.get("pregunta"):
         esc[-1][1] = CUT; esc.append([CUT, FULL + 1, None, cfg["pregunta"]])
     subs = grupos(carpeta, FULL)
-    base = base_linkedin(cfg.get("titulo_linkedin", cfg["titulo"])); fSub = F(FB, 52)
+    base = base_linkedin(cfg.get("titulo_linkedin", cfg["titulo"])); fSub = F(FB, 56)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "1080x1350", "-r", "30", "-i", "-",
                             "-i", f"{carpeta}/mix.wav", "-map", "0:v", "-map", "1:a"] + ENC + AENC + ["-shortest", f"{tmp}/li_nocover.mp4"], stdin=subprocess.PIPE)
     fr = leer_frames(f"{tmp}/bg.mp4"); bg = next(fr); portada = None; k0 = int(T0 * 30)
@@ -321,13 +321,13 @@ def linkedin(carpeta):
         t = f / 30
         if f > k0: bg = next(fr, bg)
         v = Image.alpha_composite(bg, capa16(esc, max(t, T0), 1.5, g2)).resize((1080, 608), Image.LANCZOS)
-        im = base.copy(); im.alpha_composite(v, (0, 330))
+        im = base.copy(); im.alpha_composite(v, (0, 375))
         for a, b, txt in subs:
             if a - 0.05 <= t < b + 0.15:
                 k = min(ease((t - a + 0.05) / 0.15), 1 - ease((t - b) / 0.15) if t > b else 1)
                 lay = Image.new("RGBA", (1080, 160), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
-                for i, l in enumerate(wrap(txt, fSub, 940)[:2]): ld.text((540, 6 + i * 70), l, font=fSub, fill=(255, 255, 255, 255), anchor="ma")
-                im.alpha_composite(fade(lay, k), (0, 975)); break
+                for i, l in enumerate(wrap(txt, fSub, 940)[:2]): ld.text((540, 6 + i * 74), l, font=fSub, fill=(255, 255, 255, 255), anchor="ma")
+                im.alpha_composite(fade(lay, k), (0, 1035)); break
         if portada is None and t >= 1.5: portada = im.convert("RGB")
         enc.stdin.write(im.tobytes())
     enc.stdin.close(); enc.wait()
