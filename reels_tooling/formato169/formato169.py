@@ -21,8 +21,11 @@ Subcomandos
         Rótulos: solo los útiles (fuente, cifras, norma, listas). Nada decorativo («Ojo», «Deben», «Cripto»).
       Genera:
         yt.mp4        segmento 16:9 para la recopilación de YouTube (hasta «corte», sin la pregunta final)
-        vertical.mp4  reel 9:16 final: miniatura 0,4 s + franja de marca y titular + video 16:9 al centro
-                      + subtítulo grande + bloque «Suscríbete | Victor Ventura | Legal & Finanzas | Resumen diario en YouTube»
+        vertical.mp4  reel 9:16 final: miniatura 0,4 s + titular arriba + video 16:9 al centro + subtítulo grande
+                      + animación «Suscríbete» → clic → «Suscrito» (con clic y campanita) debajo de los subtítulos, a mitad del video, ~2,7 s,
+                      con la leyenda «Videos completos en YouTube».
+                      Sin franja de marca ni bloque inferior (diseño del 16-12-2026). Opcional en escenas.json:
+                      "suscribete": segundo de inicio de la animación (por defecto, mitad entre 0,4 y «corte»).
 
   python3 formato169.py recopilacion dia.json
       dia.json: {"salida": "/ruta/YouTube-noticias-del-dia-AAAA-MM-DD.mp4",
@@ -199,29 +202,104 @@ def wrap(txt, font, maxw):
 
 
 def base_vertical(titulo):
+    """Fondo del reel (diseño del 16-12-2026): sin franja de marca ni bloque inferior; solo titular arriba."""
     base = Image.new("RGBA", (1080, 1920)); d = ImageDraw.Draw(base)
     for y in range(1920):
         kk = abs(y - 864) / 1056; d.line([(0, y), (1080, y)], fill=(int(11 + 10 * kk), int(15 + 14 * kk), int(26 + 30 * kk), 255))
-    av = Image.open(f"{AS}/avatar.png").convert("RGBA")
-    d.ellipse([56, 158, 140, 242], fill=GOLD); base.alpha_composite(av.resize((78, 78), Image.LANCZOS), (59, 161))
-    f = F(FB, 36); a = "Victor Ventura | "
-    d.text((156, 200), a, font=f, fill="white", anchor="lm"); d.text((156 + f.getlength(a), 200), "Legal & Finanzas", font=f, fill=GOLD, anchor="lm")
     t1, t2 = titulo
-    s1 = 84
+    s1 = 88
     while F(FB, s1).getlength(t1) > 960 and s1 > 56: s1 -= 2
-    d.text((60, 290), t1, font=F(FB, s1), fill="white", anchor="la")
-    s2 = 50
+    d.text((60, VY - 300), t1, font=F(FB, s1), fill="white", anchor="la")
+    s2 = 52
     while F(FB, s2).getlength(t2) > 960 and s2 > 34: s2 -= 2
-    d.text((60, 392), t2, font=F(FB, s2), fill=GOLD, anchor="la")
-    d.rectangle([60, 474, 180, 480], fill=GOLD)
-    y0 = 1450
-    d.rounded_rectangle([60, y0, 915, y0 + 96], 48, fill=(25, 30, 45, 255), outline=(60, 66, 85, 255), width=2)
-    base.alpha_composite(av.resize((72, 72), Image.LANCZOS), (72, y0 + 12))
-    d.rounded_rectangle([160, y0 + 20, 330, y0 + 76], 28, fill=(220, 30, 40, 255))
-    d.text((245, y0 + 48), "Suscríbete", font=F(FB, 26), fill="white", anchor="mm")
-    d.text((350, y0 + 31), "Victor Ventura | Legal & Finanzas", font=F(FB, 28), fill="white", anchor="lm")
-    d.text((350, y0 + 66), "Resumen diario en YouTube", font=F(FM, 24), fill=GOLD, anchor="lm")
+    d.text((60, VY - 192), t2, font=F(FB, s2), fill=GOLD, anchor="la")
+    d.rectangle([60, VY - 108, 180, VY - 102], fill=GOLD)
     return base
+
+
+VY = 600          # borde superior del video 16:9 dentro del reel (1080x608)
+SUS_D = 2.7       # duración de la animación «Suscríbete»
+SUS_CLIC = 1.05   # segundo del clic dentro de la animación
+
+
+def _back(x):
+    x = max(0.0, min(1.0, x)); c1 = 1.70158; c3 = c1 + 1
+    return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
+
+
+def _boton(suscrito):
+    W, H = 470, 112
+    b = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(b)
+    if not suscrito:
+        d.rounded_rectangle([0, 0, W - 1, H - 1], H // 2, fill=(225, 30, 40, 255))
+        d.rounded_rectangle([40, 32, 100, 80], 14, fill=(255, 255, 255, 255))
+        d.polygon([(63, 44), (63, 68), (83, 56)], fill=(225, 30, 40, 255))
+        d.text((292, H // 2), "Suscríbete", font=F(FB, 44), fill="white", anchor="mm")
+    else:
+        d.rounded_rectangle([0, 0, W - 1, H - 1], H // 2, fill=(62, 64, 74, 255), outline=(110, 112, 124, 255), width=2)
+        # campana
+        d.pieslice([46, 30, 94, 78], 180, 360, fill="white"); d.rectangle([46, 54, 94, 74], fill="white")
+        d.polygon([(40, 76), (100, 76), (94, 70), (46, 70)], fill="white"); d.ellipse([63, 76, 77, 88], fill="white")
+        d.text((270, H // 2), "Suscrito", font=F(FB, 44), fill="white", anchor="mm")
+        d.line([(372, 58), (386, 72), (412, 42)], fill=(70, 200, 120, 255), width=8, joint="curve")
+    return b
+
+
+def _cursor(prs=1.0):
+    c = Image.new("RGBA", (90, 120), (0, 0, 0, 0)); d = ImageDraw.Draw(c)
+    pts = [(6, 6), (6, 92), (28, 72), (44, 108), (60, 100), (44, 66), (74, 66)]
+    d.polygon(pts, fill=(255, 255, 255, 255), outline=(0, 0, 0, 255)); d.line(pts + [pts[0]], fill=(0, 0, 0, 255), width=5)
+    if prs != 1.0: c = c.resize((int(90 * prs), int(120 * prs)), Image.LANCZOS)
+    return c
+
+
+def capa_suscribete(tr):
+    """Capa 1080x1920 de la animación «Suscríbete» → clic → «Suscrito», tr = segundos desde su inicio."""
+    if tr < 0 or tr > SUS_D: return None
+    lay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    alpha = min(1.0, tr / 0.18, (SUS_D - tr) / 0.35)
+    sc = 0.55 + 0.45 * _back(tr / 0.4)
+    if SUS_CLIC - 0.08 <= tr < SUS_CLIC + 0.1: sc *= 0.93
+    cx, cy = 540, VY + 870   # debajo de los subtítulos
+    b = _boton(tr >= SUS_CLIC + 0.02)
+    bw, bh = int(b.width * sc), int(b.height * sc)
+    sh = Image.new("RGBA", (bw + 60, bh + 60), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([30, 36, bw + 30, bh + 36], bh // 2, fill=(0, 0, 0, 150))
+    lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12)), (cx - bw // 2 - 30, cy - bh // 2 - 30))
+    lay.alpha_composite(b.resize((bw, bh), Image.LANCZOS), (cx - bw // 2, cy - bh // 2))
+    # onda del clic
+    if SUS_CLIC <= tr < SUS_CLIC + 0.45:
+        k = (tr - SUS_CLIC) / 0.45; r = int(20 + 90 * ease(k))
+        ImageDraw.Draw(lay).ellipse([cx + 196 - r, cy + 22 - r, cx + 196 + r, cy + 22 + r], outline=(255, 255, 255, int(220 * (1 - k))), width=6)
+    # leyenda
+    fl = F(FM, 30); txt = "Videos completos en YouTube"; tw = int(fl.getlength(txt)) + 48
+    cap = Image.new("RGBA", (tw, 54), (0, 0, 0, 0)); cd = ImageDraw.Draw(cap)
+    cd.rounded_rectangle([0, 0, tw - 1, 53], 27, fill=(10, 14, 24, 200)); cd.text((tw // 2, 27), txt, font=fl, fill=(255, 255, 255, 255), anchor="mm")
+    lay.alpha_composite(fade(cap, ease((tr - 0.15) / 0.3)), (cx - tw // 2, cy + 74))
+    # cursor: entra desde abajo a la derecha, hace clic y se va
+    if 0.3 <= tr < 1.9:
+        tx, ty = cx + 190, cy + 16   # punta del cursor a la derecha del texto, sin taparlo
+        if tr < SUS_CLIC - 0.1:
+            k = ease((tr - 0.3) / (SUS_CLIC - 0.4)); x = int(tx + 330 * (1 - k)); y = int(ty + 300 * (1 - k))
+        else:
+            x, y = tx, ty
+        prs = 0.85 if SUS_CLIC - 0.08 <= tr < SUS_CLIC + 0.1 else 1.0
+        ca = min(1.0, (tr - 0.3) / 0.15, (1.9 - tr) / 0.35)
+        lay.alpha_composite(fade(_cursor(prs), ca), (x, y))
+    return fade(lay, alpha)
+
+
+def sfx_suscribete(t_clic, total, out):
+    """Clic + campanita sintetizados (propios, sin derechos de terceros) en un wav del largo del reel."""
+    import numpy as np, soundfile as sf
+    sr = 44100; y = np.zeros(int(total * sr))
+    n = int(0.03 * sr); xx = np.arange(n) / sr; rng = np.random.default_rng(7)
+    clic = (rng.standard_normal(n) * 0.6 + np.sin(2 * np.pi * 2400 * xx)) * np.exp(-xx * 260)
+    i0 = int(t_clic * sr); y[i0:i0 + n] += clic[:len(y) - i0] * 0.9
+    n = int(0.9 * sr); xx = np.arange(n) / sr
+    ding = (np.sin(2 * np.pi * 1318.5 * xx) + 0.45 * np.sin(2 * np.pi * 2637 * xx) + 0.2 * np.sin(2 * np.pi * 1975.5 * xx)) * np.exp(-xx * 5.5)
+    i1 = int((t_clic + 0.12) * sr); m = min(n, len(y) - i1); y[i1:i1 + m] += ding[:m] * 0.32
+    sf.write(out, np.stack([y, y], 1), sr)
 
 
 def noticia(carpeta, solo=None):
@@ -255,21 +333,26 @@ def noticia(carpeta, solo=None):
         subs = grupos(carpeta, FULL)
         base = base_vertical(cfg["titulo"]); fSub = F(FB, 56)
         NF = int(DV * 30)
+        TS = float(cfg.get("suscribete", round((T0 + CUT) / 2, 2)))   # inicio de la animación (tiempo del reel)
+        sfx_suscribete(TS + SUS_CLIC, FULL, f"{tmp}/sfx.wav")
         enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", str(T0), "-i", f"{carpeta}/mini.png",
-                                "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "1080x1920", "-r", "30", "-i", "-", "-i", f"{carpeta}/mix.wav",
-                                "-filter_complex", "[0:v]scale=1080:1920,fps=30,format=yuv420p[c];[1:v]format=yuv420p[m];[c][m]concat=n=2:v=1:a=0[v]",
-                                "-map", "[v]", "-map", "2:a"] + ENC + AENC + ["-shortest", f"{tmp}/vert_nocover.mp4"], stdin=subprocess.PIPE)
+                                "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "1080x1920", "-r", "30", "-i", "-", "-i", f"{carpeta}/mix.wav", "-i", f"{tmp}/sfx.wav",
+                                "-filter_complex", "[0:v]scale=1080:1920,fps=30,format=yuv420p[c];[1:v]format=yuv420p[m];[c][m]concat=n=2:v=1:a=0[v];"
+                                "[2:a][3:a]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.97[au]",
+                                "-map", "[v]", "-map", "[au]"] + ENC + AENC + ["-shortest", f"{tmp}/vert_nocover.mp4"], stdin=subprocess.PIPE)
         fr = leer_frames(f"{tmp}/bg.mp4")
         for f in range(NF):
             t = T0 + f / 30
             v = Image.alpha_composite(next(fr), capa16(escv, t, 1.8, g2)).resize((1080, 608), Image.LANCZOS)
-            im = base.copy(); im.alpha_composite(v, (0, 540))
+            im = base.copy(); im.alpha_composite(v, (0, VY))
             for a, b, txt in subs:
                 if a - 0.05 <= t < b + 0.15:
                     k = min(ease((t - a + 0.05) / 0.15), 1 - ease((t - b) / 0.15) if t > b else 1)
                     lay = Image.new("RGBA", (1080, 170), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
                     for i, l in enumerate(wrap(txt, fSub, 820)[:2]): ld.text((500, 10 + i * 74), l, font=fSub, fill=(255, 255, 255, 255), anchor="ma")
-                    im.alpha_composite(fade(lay, k), (0, 1215)); break
+                    im.alpha_composite(fade(lay, k), (0, VY + 660)); break
+            sl = capa_suscribete(t - TS)
+            if sl is not None: im.alpha_composite(sl)
             enc.stdin.write(im.tobytes())
         enc.stdin.close(); enc.wait()
         run(["-i", f"{tmp}/vert_nocover.mp4", "-i", f"{carpeta}/mini.png", "-map", "0", "-map", "1", "-c", "copy", "-c:v:1", "mjpeg",
