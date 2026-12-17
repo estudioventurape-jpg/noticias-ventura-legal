@@ -5,9 +5,9 @@ Cada noticia se produce primero en 16:9 para YouTube. El reel vertical se adapta
 - Arriba: solo el titular de 2 líneas (sin avatar ni nombre del canal, diseño del 16-12-2026).
 - Centro: el video 16:9 con las etiquetas a 1,8x.
 - Debajo: subtítulos grandes.
-- A mitad del video, debajo de los subtítulos y durante ~2,7 s: botón «Suscríbete» → cursor hace clic →
-  «Suscrito ✓» con campanita, clic y «ding» sintetizados, y la leyenda «Videos completos en YouTube».
-  Se puede fijar el inicio con "suscribete" (segundos) en escenas.json. Ya no hay bloque fijo abajo.
+- SIN botón «Suscríbete» desde el 17-12-2026 (decisión de Víctor: solo lo lleva el video largo de YouTube).
+  La animación (botón → clic → «Suscrito ✓» con campanita) sigue en el código: solo se activa si
+  escenas.json trae "suscribete": <segundo>.
 
 Desde el 16-12-2026 la recopilación diaria de YouTube YA NO se publica (decisión de Víctor). El subcomando
 sigue disponible por si se necesita. Orden de la recopilación:

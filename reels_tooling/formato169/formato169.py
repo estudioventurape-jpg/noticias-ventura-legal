@@ -22,10 +22,8 @@ Subcomandos
       Genera:
         yt.mp4        segmento 16:9 para la recopilación de YouTube (hasta «corte», sin la pregunta final)
         vertical.mp4  reel 9:16 final: miniatura 0,4 s + titular arriba + video 16:9 al centro + subtítulo grande
-                      + animación «Suscríbete» → clic → «Suscrito» (con clic y campanita) debajo de los subtítulos, a mitad del video, ~2,7 s,
-                      con la leyenda «Videos completos en YouTube».
-                      Sin franja de marca ni bloque inferior (diseño del 16-12-2026). Opcional en escenas.json:
-                      "suscribete": segundo de inicio de la animación (por defecto, mitad entre 0,4 y «corte»).
+                      Sin «Suscríbete» desde el 17-12-2026 (solo el video largo lo lleva). Opcional en escenas.json:
+                      "suscribete": segundo de inicio para forzar la animación en un reel.
 
   python3 formato169.py recopilacion dia.json
       dia.json: {"salida": "/ruta/YouTube-noticias-del-dia-AAAA-MM-DD.mp4",
@@ -293,6 +291,8 @@ def sfx_suscribete(t_clic, total, out):
     """Clic + campanita sintetizados (propios, sin derechos de terceros) en un wav del largo del reel."""
     import numpy as np, soundfile as sf
     sr = 44100; y = np.zeros(int(total * sr))
+    if t_clic < 0:  # sin animación: pista muda
+        sf.write(out, np.stack([y, y], 1), sr); return
     n = int(0.03 * sr); xx = np.arange(n) / sr; rng = np.random.default_rng(7)
     clic = (rng.standard_normal(n) * 0.6 + np.sin(2 * np.pi * 2400 * xx)) * np.exp(-xx * 260)
     i0 = int(t_clic * sr); y[i0:i0 + n] += clic[:len(y) - i0] * 0.9
@@ -333,7 +333,9 @@ def noticia(carpeta, solo=None):
         subs = grupos(carpeta, FULL)
         base = base_vertical(cfg["titulo"]); fSub = F(FB, 56)
         NF = int(DV * 30)
-        TS = float(cfg.get("suscribete", round((T0 + CUT) / 2, 2)))   # inicio de la animación (tiempo del reel)
+        # Desde el 17-12-2026 el reel vertical va SIN «Suscríbete» (solo el video largo lo lleva).
+        # Se puede forzar con "suscribete": <segundo> en escenas.json.
+        TS = float(cfg["suscribete"]) if cfg.get("suscribete") is not None else -999.0
         sfx_suscribete(TS + SUS_CLIC, FULL, f"{tmp}/sfx.wav")
         enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", str(T0), "-i", f"{carpeta}/mini.png",
                                 "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "1080x1920", "-r", "30", "-i", "-", "-i", f"{carpeta}/mix.wav", "-i", f"{tmp}/sfx.wav",
