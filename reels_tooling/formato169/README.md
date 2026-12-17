@@ -99,3 +99,19 @@ El script imprime los CAPÍTULOS para la descripción. Se publica en YouTube com
 - `shine.png` y `whoosh.wav`.
 
 La música de fondo se busca en el plugin crea-un-reel; si no está, se descarga.
+
+## Video largo de YouTube (desde el 17-12-2026)
+
+Un solo tema por video, 5 a 7 minutos, 16:9 nativo, explicado de forma didáctica (decisión de Víctor, 17-12-2026):
+sin presentación personal al inicio, con un gancho directo, ejemplos con personajes y números, analogías,
+«mitos y verdades» y pasos concretos. Solo el video largo lleva «Suscríbete» (en el cierre y en la pantalla final).
+
+- Motor: `largo.py` (`render CARPETA`, `fotograma CARPETA SEGUNDOS salida.jpg` para revisar).
+- Cada video tiene su `plan.py` (línea de tiempo de planos, rótulos y animaciones propias del tema).
+  Ejemplo completo: `ejemplos/largo-afp-2026-12-17/` (comisión de la AFP: guion por secciones, simulación, plan).
+- Voz por secciones (una por capítulo) con elevenlabs_v4; `arma.py` une las secciones con 2,2 s de pausa para la
+  tarjeta de capítulo, alinea los subtítulos por sección y deja 9 s de pantalla final.
+- Imágenes: unas 18 imágenes 16:9 (gpt_image_2_6, low) + 3 clips de 5 s (magi_2, sin audio) + animaciones por código
+  (barras, líneas de tiempo, listas, mitos, sellos) que no gastan créditos. Costo aproximado: 80 créditos.
+- Miniatura 16:9 con la foto de Víctor (gpt_image_2_5, media cede592f-0c44-48dd-9265-2ae4fdec09e2).
+- Descripción con capítulos (0:00 primero), fuentes y aviso de simulación propia cuando hay cálculos.
