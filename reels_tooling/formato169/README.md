@@ -109,8 +109,13 @@ sin presentación personal al inicio, con un gancho directo, ejemplos con person
 - Motor: `largo.py` (`render CARPETA`, `fotograma CARPETA SEGUNDOS salida.jpg` para revisar).
 - Cada video tiene su `plan.py` (línea de tiempo de planos, rótulos y animaciones propias del tema).
   Ejemplo completo: `ejemplos/largo-afp-2026-12-17/` (comisión de la AFP: guion por secciones, simulación, plan).
-- Voz por secciones (una por capítulo) con elevenlabs_v4; `arma.py` une las secciones con 2,2 s de pausa para la
-  tarjeta de capítulo, alinea los subtítulos por sección y deja 9 s de pantalla final.
+- Tarjetas de capítulo (estándar desde el 18-12-2026, decisión de Víctor): tipo `cap2` = (título, segundo del impacto).
+  Sin «Capítulo N»: solo el título. Durante la pausa antes de la sección suena una subida («riser») mientras crece la
+  línea dorada; en el impacto (golpe + destello) entra el título y la voz lo dice como primera frase de la sección
+  («Primero, ¿qué pasó con tu deuda?»). La tarjeta se sostiene hasta que termina esa frase. Barra de progreso por
+  capítulos opcional (`BARRA = True` en plan.py), apagada por defecto. Ejemplo: `ejemplos/largo-deuda-2026-12-18/`.
+- Voz por secciones (una por capítulo) con elevenlabs_v4; `arma.py` une las secciones con 1,5 s de pausa (2,2 s con la
+  tarjeta antigua `cap`) para la tarjeta de capítulo, alinea los subtítulos por sección y deja 9 s de pantalla final.
 - Imágenes: unas 18 imágenes 16:9 (gpt_image_2_6, low) + 3 clips de 5 s (magi_2, sin audio) + animaciones por código
   (barras, líneas de tiempo, listas, mitos, sellos) que no gastan créditos. Costo aproximado: 80 créditos.
 - Miniatura 16:9 con la foto de Víctor (gpt_image_2_5, media cede592f-0c44-48dd-9265-2ae4fdec09e2).

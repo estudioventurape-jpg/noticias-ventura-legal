@@ -15,9 +15,12 @@ CARPETA contiene:
 
 Elementos del plan:
   PLANOS = [(desde, hasta, tipo, arg)], tipo: "img" (arg = n.º de imagen), "clip" (arg = n.º de clip),
-           "cap" (arg = (número, título)), "anim" (arg = función f(t, a, b) -> imagen RGB 1920x1080),
+           "cap2" (arg = (título, segundo del impacto)): tarjeta de capítulo estándar desde el 18-12-2026,
+                  sin «Capítulo N»; subida + impacto; la voz dice el título al empezar la sección,
+           "cap" (arg = (número, título)): tarjeta antigua «CAPÍTULO N», "anim" (arg = función f(t, a, b) -> imagen RGB 1920x1080),
            "salida" (pantalla final con «Suscríbete» y fuentes).
   ESCENAS = rótulos con el formato de escenas.json de formato169 (se dibujan solo sobre "img" y "clip").
+  BARRA = True para mostrar una barra de progreso por capítulos (apagada por defecto).
   SUSCRIBETE = segundo en que entra la animación «Suscríbete» durante el cierre (además de la pantalla final).
 Sale CARPETA/largo.mp4 (1920x1080, 30 fps) con música de Víctor de fondo, «whoosh» en cada capítulo y
 clic + campanita en cada «Suscríbete».
@@ -131,6 +134,46 @@ def tarjeta_capitulo(t, a, b, num, titulo):
     s = 96
     while F(FB, s).getlength(titulo) > 1600: s -= 4
     T(d, (W // 2 + int(40 * (1 - kin(u, 0.1, 0.5))), 525), titulo, s, (255, 255, 255), k * kin(u, 0.1), anchor="mm")
+    return im
+
+
+def tarjeta_titulo(t, a, b, titulo, ti):
+    """Tarjeta de capítulo (estándar desde el 18-12-2026): sin «Capítulo N», solo el título.
+    a → ti: anticipación (línea dorada que crece, fondo que se acerca) mientras suena la subida («riser»).
+    ti: impacto (golpe + destello) y entra el título, que la voz dice en ese momento; se sostiene hasta b."""
+    im = fondo(); d = ImageDraw.Draw(im, "RGBA")
+    pre = max(0.0, min(1.0, (t - a) / max(0.1, ti - a)))
+    lw = int(60 + 520 * ease(pre) if t < ti else 580)
+    out = 1 - kin(t, b - 0.3, 0.3)
+    d.rectangle([W // 2 - lw // 2, 640, W // 2 + lw // 2, 646], fill=GOLD + (int(255 * out),))
+    if t >= ti:
+        u = t - ti; k = min(1.0, u / 0.12) * out
+        s = 104
+        while F(FB, s).getlength(titulo) > 1640: s -= 4
+        sc = 1.0 + 0.35 * (1 - ease(min(1.0, u / 0.22)))
+        lay = Image.new("RGBA", (W, 300), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+        ld.text((W // 2, 150), titulo, font=F(FB, s), fill=(255, 255, 255, 255), anchor="mm")
+        if sc > 1.001:
+            lay = lay.resize((int(W * sc), int(300 * sc)), Image.LANCZOS)
+        lay.putalpha(lay.getchannel("A").point(lambda v: int(v * k)))
+        im = im.convert("RGBA"); im.alpha_composite(lay, (W // 2 - lay.width // 2, 530 - lay.height // 2))
+        if u < 0.25:  # destello del impacto
+            im.alpha_composite(Image.new("RGBA", (W, H), (255, 236, 190, int(110 * (1 - u / 0.25)))))
+        im = im.convert("RGB")
+    return im
+
+
+def barra_progreso(im, t, plan):
+    """Barra de progreso por capítulos (opcional, plan.BARRA = True; apagada por defecto)."""
+    caps = [p for p in plan.PLANOS if p[2] in ("cap", "cap2")]
+    if not caps: return im
+    d = ImageDraw.Draw(im, "RGBA"); y = H - 8; n = len(caps) + 1
+    marcas = [0.0] + [p[0] for p in caps] + [plan.TOTAL]
+    for i in range(n):
+        x0 = W * marcas[i] / plan.TOTAL + 3; x1 = W * marcas[i + 1] / plan.TOTAL - 3
+        d.rectangle([x0, y, x1, H], fill=(255, 255, 255, 60))
+        if t > marcas[i]:
+            xf = min(x1, W * t / plan.TOTAL); d.rectangle([x0, y, xf, H], fill=GOLD + (230,))
     return im
 
 
@@ -316,6 +359,7 @@ def dibujar_plano(carpeta, plan, p, t, idx):
     if tipo == "img": return kenburns(arg, max(0, min(1, (t - a) / max(0.1, b - a))), idx)
     if tipo == "clip": return clip_frame(carpeta, arg, t, a)
     if tipo == "cap": return tarjeta_capitulo(t, a, b, *arg)
+    if tipo == "cap2": return tarjeta_titulo(t, a, b, *arg)
     if tipo == "anim": return arg(t, a, b)
     if tipo == "salida": return pantalla_salida(t, a, b, plan.FUENTES)
     raise ValueError(tipo)
@@ -330,13 +374,15 @@ def fotograma(carpeta, plan, t, ctx):
     im = im.convert("RGBA")
     foto = p[2] in ("img", "clip")
     if foto: im.alpha_composite(ctx["g1"])
-    sub = ctx["subs"] if p[2] not in ("cap", "salida") else None
+    sub = ctx["subs"] if p[2] not in ("cap", "cap2", "salida") else None
     esc = plan.ESCENAS if foto else []
     im.alpha_composite(capa16(esc, t, 1.0, grad=ctx["vacio"], subs=sub))
     for ts in ([plan.SUSCRIBETE] if getattr(plan, "SUSCRIBETE", None) else []):
         s = capa_sus(t - ts, W // 2, 770)
         if s is not None: im.alpha_composite(s)
-    return im.convert("RGB")
+    im = im.convert("RGB")
+    if getattr(plan, "BARRA", False) and p[2] != "salida": im = barra_progreso(im, t, plan)
+    return im
 
 
 def _trozo(args):
@@ -364,6 +410,22 @@ def audio(carpeta, plan, out):
     for a, b, tipo, arg in plan.PLANOS:
         if tipo == "cap":
             i0 = int(a * sr); m = min(len(wh), len(y) - i0); y[i0:i0 + m] += wh[:m] * 0.45
+    rng0 = np.random.default_rng(11)
+    for a, b, tipo, arg in plan.PLANOS:
+        if tipo != "cap2": continue
+        ti = arg[1]; n = int((ti - a) * sr); xx = np.arange(n) / sr; L = max(0.1, ti - a)
+        env = (xx / L) ** 2.2
+        f = 180 + 1100 * (xx / L) ** 1.6; ph = 2 * np.pi * np.cumsum(f) / sr
+        no = rng0.standard_normal(n); no = np.convolve(no, np.ones(6) / 6, "same")
+        r = (0.5 * np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.35 * no) * env
+        i0 = int(a * sr); y[i0:i0 + n, 0] += r * 0.22; y[i0:i0 + n, 1] += r * 0.22
+        n = int(1.2 * sr); xx = np.arange(n) / sr
+        boom = np.sin(2 * np.pi * (48 + 40 * np.exp(-xx * 18)) * xx) * np.exp(-xx * 3.2)
+        hit = rng0.standard_normal(n) * np.exp(-xx * 38)
+        g = boom * 0.9 + hit * 0.35
+        i1 = int(ti * sr) - int(0.03 * sr); m = min(n, len(y) - i1)
+        y[i1:i1 + m, 0] += g[:m] * 0.55; y[i1:i1 + m, 1] += g[:m] * 0.55
+
     def clic(tc):
         n = int(0.03 * sr); xx = np.arange(n) / sr; rng = np.random.default_rng(7)
         c = (rng.standard_normal(n) * 0.6 + np.sin(2 * np.pi * 2400 * xx)) * np.exp(-xx * 260)
