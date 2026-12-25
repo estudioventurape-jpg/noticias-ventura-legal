@@ -522,7 +522,8 @@ def linkedin(carpeta):
     for r in cfg.get("rotulos", []):
         k = next((a for a, b, t in subs if r["frase"].lower() in t.lower() and all(a > x[0] for x in rot)), None)
         if k is not None: rot.append([k, None, r])
-    for n, r in enumerate(rot): r[1] = min(rot[n + 1][0] - 0.1 if n + 1 < len(rot) else D, r[0] + 6)
+    for r in rot: r[0] = max(r[0], 5.0)  # no encimar el titular de apertura (visible hasta 5,0 s)
+    for n, r in enumerate(rot): r[1] = max(r[0] + 1.5, min(rot[n + 1][0] - 0.1 if n + 1 < len(rot) else D, r[0] + 6))
     av = Image.open(f"{AS}/avatar.png").convert("RGBA").resize((64, 64), Image.LANCZOS)
 
     def capa(t):
