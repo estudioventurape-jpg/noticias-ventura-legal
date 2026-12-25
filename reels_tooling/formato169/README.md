@@ -1,4 +1,20 @@
-# Formato 16:9 primero (estándar desde el 14-12-2026)
+# Reel vertical nativo (estándar desde el 25-12-2026)
+
+Decisión de Víctor (25-12-2026): el reel se produce en VERTICAL NATIVO. Las imágenes se generan en 9:16 y
+ocupan toda la pantalla; ya no hay video 16:9 al centro con franjas arriba y abajo.
+
+- Imágenes: 16 en `img916/00.png … 15.png` (gpt_image_2_6, low, 1k, aspect_ratio 9:16). En el prompt se pide
+  «vertical portrait composition, subject centered» para que el titular quepa arriba y el subtítulo abajo.
+- Arriba: titular de 2 líneas durante todo el reel (línea 1 blanca en mayúsculas, línea 2 dorada).
+- Debajo del titular: los rótulos de `escenas.json` (mismo formato de siempre) y, al final, la pregunta.
+- Abajo: subtítulo grande. Degradado oscuro arriba y abajo para que el texto se lea.
+- Portada `mini.png` de 0,4 s y como carátula. Sin «Suscríbete».
+- `python3 formato169.py noticia CARPETA`: si la carpeta tiene `img916/`, genera solo `vertical.mp4` (1080x1920).
+  Ya no se genera `yt.mp4` (los videos largos se hacen aparte, con sus propias imágenes 16:9).
+
+El flujo 16:9 anterior (descrito abajo) sigue disponible solo si la carpeta tiene `img16/` y no `img916/`.
+
+# Formato 16:9 primero (estándar del 14-12-2026 al 24-12-2026)
 
 Cada noticia se produce primero en 16:9 para YouTube. El reel vertical se adapta desde ese video:
 
@@ -20,7 +36,7 @@ sigue disponible por si se necesita. Orden de la recopilación:
 ## Flujo por noticia (carpeta de trabajo)
 
 1. Hacer, igual que antes: guion, `voz.wav` (voz de Víctor, sin silencios), subtítulos alineados en `props.json` (`subs` con startFrame/endFrame a 30 fps) y la portada 9:16 `mini.png`.
-2. Generar 16 imágenes **16:9** (gpt_image_2_6, 1k) en `img16/00.png … 15.png`.
+2. Generar 16 imágenes **9:16** (gpt_image_2_6, low, 1k) en `img916/00.png … 15.png` (antes del 25-12-2026: 16:9 en `img16/`).
 3. Mezclar el audio: `python3 formato169.py mezcla CARPETA`. Escribe `mix.wav`. Los acentos son opcionales y van en `meta.json`.
 4. Escribir `escenas.json`:
 
@@ -40,7 +56,7 @@ Cada escena es [desde, hasta, cabecera o null, rótulos]. El tiempo es el del re
 
 «corte» es el segundo antes de «Y tú…?». La «pregunta» solo sale en el vertical. Lleva solo rótulos útiles (fuente, cifras, norma); nada decorativo.
 
-5. Ejecutar `python3 formato169.py noticia CARPETA`. Salen `yt.mp4` (segmento 16:9) y `vertical.mp4` (reel 1080x1920).
+5. Ejecutar `python3 formato169.py noticia CARPETA`. Con `img916/` sale `vertical.mp4` (reel nativo 1080x1920). Con `img16/` (flujo antiguo) salen `yt.mp4` y `vertical.mp4` con franjas.
 6. Publicar `vertical.mp4` como reel con las reglas de siempre: FB, IG, TikTok, YouTube Shorts y Threads; LinkedIn solo en temas seleccionados.
 
 ## LinkedIn (solo noticias de PLAFT, Derecho Financiero u otras relevantes)

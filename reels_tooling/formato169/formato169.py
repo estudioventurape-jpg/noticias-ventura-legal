@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Formato estándar desde el 14-12-2026: se produce primero en 16:9 y de ahí sale el reel vertical.
+"""Desde el 25-12-2026 (decisión de Víctor) el reel se produce VERTICAL NATIVO: imágenes 9:16 en img916/ a pantalla
+completa, sin franjas (función vertical916). Si la carpeta tiene img916/, `noticia` hace solo vertical.mp4.
+El flujo 16:9 antiguo (img16/ → yt.mp4 + vertical con franjas) sigue disponible si no hay img916/.
 
 Subcomandos
   python3 formato169.py mezcla CARPETA [--cola 1.5]
@@ -304,6 +306,8 @@ def sfx_suscribete(t_clic, total, out):
 
 def noticia(carpeta, solo=None):
     carpeta = os.path.abspath(carpeta)
+    if os.path.isdir(f"{carpeta}/img916"):   # estándar desde el 25-12-2026: reel vertical nativo
+        return vertical916(carpeta)
     cfg = json.load(open(f"{carpeta}/escenas.json"))
     esc = [list(e) for e in cfg["escenas"]]
     CUT = float(cfg["corte"])
@@ -360,6 +364,116 @@ def noticia(carpeta, solo=None):
         run(["-i", f"{tmp}/vert_nocover.mp4", "-i", f"{carpeta}/mini.png", "-map", "0", "-map", "1", "-c", "copy", "-c:v:1", "mjpeg",
              "-disposition:v:1", "attached_pic", "-movflags", "+faststart", f"{carpeta}/vertical.mp4"])
         print("vertical.mp4", round(dur(f"{carpeta}/vertical.mp4"), 2))
+
+
+def vertical916(carpeta):
+    """Reel vertical NATIVO (estándar desde el 25-12-2026, decisión de Víctor): imágenes 9:16 a pantalla completa, sin franjas.
+
+    CARPETA: mix.wav, mini.png, props.json, guion.txt, escenas.json (mismo formato de siempre) e
+    img916/00..15.png (gpt_image_2_6, low, 1k, aspect_ratio 9:16, sujeto centrado).
+    Capas: titular de 2 líneas arriba (todo el reel), rótulos de escenas debajo del titular, subtítulo grande abajo
+    y la pregunta final. Sale vertical.mp4 (1080x1920, portada mini.png 0,4 s y como carátula).
+    """
+    import glob
+    carpeta = os.path.abspath(carpeta)
+    cfg = json.load(open(f"{carpeta}/escenas.json"))
+    esc = [list(e) for e in cfg["escenas"]]
+    CUT = float(cfg["corte"]); FULL = dur(f"{carpeta}/mix.wav")
+    if cfg.get("pregunta"):
+        esc[-1][1] = CUT; esc.append([CUT, FULL + 1, None, cfg["pregunta"]])
+    tmp = f"{carpeta}/f916"; os.makedirs(tmp, exist_ok=True)
+    W, H = 1080, 1920
+    imgs = []
+    for fpath in sorted(glob.glob(f"{carpeta}/img916/*.png")):
+        im = Image.open(fpath).convert("RGB"); sc = max(W * 1.12 / im.width, H * 1.12 / im.height)
+        imgs.append(im.resize((int(im.width * sc), int(im.height * sc)), Image.LANCZOS))
+    N = len(imgs); DV = FULL - T0; L = DV / N; XF = 0.5
+
+    def kb(i, u):
+        im = imgs[i]; z = 1.10 - 0.08 * u if i % 2 else 1.02 + 0.08 * u
+        cw, ch = W * 1.12 / z * im.width / (W * 1.12), H * 1.12 / z * im.height / (H * 1.12)
+        px = (im.width - cw) * (0.5 + (0.10 if i % 3 == 0 else -0.10 if i % 3 == 1 else 0) * (u - 0.5))
+        py = (im.height - ch) * 0.5
+        return im.transform((W, H), Image.EXTENT, (px, py, px + cw, py + ch), Image.BILINEAR)
+
+    grad = Image.new("RGBA", (W, H), (0, 0, 0, 0)); gd = ImageDraw.Draw(grad)
+    for y in range(H):
+        a = 0
+        if y < 700: a = int(200 * (1 - y / 700) ** 1.3)
+        if y > 1250: a = max(a, int(225 * min(1, (y - 1250) / 520) ** 1.3))
+        gd.line([(0, y), (W, y)], fill=(6, 10, 20, a))
+    t1, t2 = cfg["titulo"]
+    s1 = 84
+    while F(FB, s1).getlength(t1) > 960 and s1 > 52: s1 -= 2
+    s2 = 52
+    while F(FM, s2).getlength(t2) > 960 and s2 > 34: s2 -= 2
+    tit = Image.new("RGBA", (W, 400), (0, 0, 0, 0)); td = ImageDraw.Draw(tit)
+    td.text((60, 150), t1, font=F(FB, s1), fill="white", anchor="la", stroke_width=3, stroke_fill=(0, 0, 0, 160))
+    td.text((60, 150 + s1 + 18), t2, font=F(FB, s2), fill=GOLD, anchor="la", stroke_width=2, stroke_fill=(0, 0, 0, 160))
+    td.rectangle([60, 150 + s1 + s2 + 44, 180, 150 + s1 + s2 + 50], fill=GOLD)
+    Y0 = 150 + s1 + s2 + 90
+    subs = grupos(carpeta, FULL, lim=40)
+    fSub = F(FB, 62); fH = F(FB, 34)
+
+    def capa(t):
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); lay.alpha_composite(tit)
+        for a, b, h, its in esc:
+            if not (a - 0.01 <= t < b + 0.35): continue
+            out = 1 - ease((t - b) / 0.35) if t > b else 1.0
+            y = Y0
+            if h:
+                k = ease((t - a) / 0.4) * out
+                if k > 0:
+                    o = Image.new("RGBA", (W, 60), (0, 0, 0, 0)); od = ImageDraw.Draw(o)
+                    od.rectangle([60, 8, 68, 52], fill=GOLD + (255,))
+                    od.text((86, 30), h.upper() if len(h) < 40 else h, font=fH, fill=GOLD + (255,), anchor="lm", stroke_width=3, stroke_fill=(0, 0, 0, 220))
+                    lay.alpha_composite(fade(o, k), (-int(40 * (1 - k)), y))
+                y += 76
+            for kind, txt, c, ts in its:
+                k = ease((t - ts) / 0.4) * out
+                if kind == "s":
+                    sz = 92
+                    while F(FB, sz).getlength(txt) > 960 and sz > 50: sz -= 2
+                    hgt = sz + 30
+                    if k > 0:
+                        o = Image.new("RGBA", (W, hgt), (0, 0, 0, 0)); od = ImageDraw.Draw(o)
+                        od.text((60, hgt // 2), txt, font=F(FB, sz), fill=COL[c] + (255,), anchor="lm", stroke_width=6, stroke_fill=(0, 0, 0, 235))
+                        lay.alpha_composite(fade(o, k), (-int(60 * (1 - k)), y))
+                else:
+                    sz = 48
+                    while F(FM, sz).getlength(txt) > 880 and sz > 32: sz -= 2
+                    fp = F(FM, sz); tw = int(fp.getlength(txt)) + 84; hgt = sz + 52
+                    if k > 0:
+                        o = Image.new("RGBA", (W, hgt), (0, 0, 0, 0)); od = ImageDraw.Draw(o)
+                        od.rounded_rectangle([48, 4, 48 + tw, hgt - 4], 22, fill=(10, 14, 26, 210))
+                        od.rounded_rectangle([48, 4, 60, hgt - 4], 6, fill=COL[c] + (255,))
+                        od.text((90, hgt // 2), txt, font=fp, fill=(255, 255, 255, 255), anchor="lm")
+                        lay.alpha_composite(fade(o, k), (-int(60 * (1 - k)), y))
+                y += hgt + 16
+        for a, b, txt in subs:
+            if a - 0.05 <= t < b + 0.15:
+                k = min(ease((t - a + 0.05) / 0.15), 1 - ease((t - b) / 0.15) if t > b else 1)
+                o = Image.new("RGBA", (W, 190), (0, 0, 0, 0)); od = ImageDraw.Draw(o)
+                for n, x in enumerate(wrap(txt, fSub, 940)[:2]):
+                    od.text((540, 8 + n * 82), x, font=fSub, fill="white", anchor="ma", stroke_width=4, stroke_fill=(0, 0, 0, 200))
+                lay.alpha_composite(fade(o, k), (0, 1440)); break
+        return lay
+
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", str(T0), "-i", f"{carpeta}/mini.png",
+                            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", "30", "-i", "-", "-i", f"{carpeta}/mix.wav",
+                            "-filter_complex", "[0:v]scale=1080:1920,fps=30,format=yuv420p[c];[1:v]format=yuv420p[m];[c][m]concat=n=2:v=1:a=0[v]",
+                            "-map", "[v]", "-map", "2:a"] + ENC + AENC + ["-shortest", f"{tmp}/vert_nocover.mp4"], stdin=subprocess.PIPE)
+    for f in range(int(DV * 30)):
+        tv = f / 30; t = T0 + tv; i = min(int(tv / L), N - 1); u = (tv - i * L) / L
+        fr = kb(i, min(u, 1))
+        if i + 1 < N and tv > (i + 1) * L - XF:
+            fr = Image.blend(fr, kb(i + 1, 0), ease((tv - ((i + 1) * L - XF)) / XF))
+        im = fr.convert("RGBA"); im.alpha_composite(grad); im.alpha_composite(capa(t))
+        enc.stdin.write(im.tobytes())
+    enc.stdin.close(); enc.wait()
+    run(["-i", f"{tmp}/vert_nocover.mp4", "-i", f"{carpeta}/mini.png", "-map", "0", "-map", "1", "-c", "copy", "-c:v:1", "mjpeg",
+         "-disposition:v:1", "attached_pic", "-movflags", "+faststart", f"{carpeta}/vertical.mp4"])
+    print("vertical.mp4", round(dur(f"{carpeta}/vertical.mp4"), 2))
 
 
 def linkedin(carpeta):
